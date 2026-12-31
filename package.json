@@ -1,14 +1,15 @@
 {
   "name": "nexus-arcade-gaming-platform",
-  "version": "1.0.0",
-  "description": "Next-Gen Human-Crafted Retro-Futuristic Web Arcade Platform with 6 Playable Games",
+  "version": "2.0.0",
+  "description": "Zero-dependency retro-cyberpunk web arcade platform featuring Cyber Brick Breaker, Galaxy Defender, and Neon Cyber Snake",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/test-runner.js"
+    "test": "node tests/test-runner.js",
+    "check": "node tests/syntax-check.js"
   },
-  "keywords": ["gaming", "arcade", "roguelite", "synthwave", "webaudio", "canvas2d"],
+  "keywords": ["gaming", "arcade", "brick-breaker", "space-invaders", "snake", "webaudio", "canvas2d"],
   "author": "Nexus Arcade Team",
   "license": "MIT"
 }
