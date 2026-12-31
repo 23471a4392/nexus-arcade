@@ -9,6 +9,7 @@ import { runEngineBugTests } from './engine-bugs.test.js';
 import { runStorageAndProgressionTests } from './storage-progression.test.js';
 import { runGamesAndServerRegressionTests } from './games-regression.test.js';
 import { runEngineCoreTests } from './engine-core.test.js';
+import { runAudioAndPlatformTests } from './audio-platform.test.js';
 
 let passed = 0;
 let failed = 0;
@@ -135,6 +136,17 @@ describe('3-Game, Stage Builder & Server Security Tests', () => {
 
 describe('Core Engine Subsystems Suite (Batch 2)', () => {
   runEngineCoreTests((name, fn) => {
+    try {
+      fn();
+      assert(true, name);
+    } catch (err) {
+      assert(false, `${name} (${err.message})`);
+    }
+  });
+});
+
+describe('Audio, Replay, A11y, i18n & Analytics Suite (Batch 3)', () => {
+  runAudioAndPlatformTests((name, fn) => {
     try {
       fn();
       assert(true, name);
