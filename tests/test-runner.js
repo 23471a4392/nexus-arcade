@@ -5,6 +5,7 @@
 import { Vec2, AABB, Collision2D, Easing, FastNoise, MathUtils } from '../src/engine/math.js';
 import { storage } from '../src/engine/storage.js';
 import { progression, ACHIEVEMENTS_LIST, SHOP_ITEMS } from '../src/engine/progression.js';
+import { runEngineBugTests } from './engine-bugs.test.js';
 
 let passed = 0;
 let failed = 0;
@@ -94,6 +95,17 @@ describe('Arcade Game Loop & Powerups', () => {
   const alienPos = new Vec2(100, 100);
   const isHit = Math.abs(bulletPos.x - alienPos.x) < alienW / 2 && Math.abs(bulletPos.y - alienPos.y) < alienH / 2;
   assert(isHit === true, 'Bullet-alien hit detection succeeds');
+});
+
+describe('Engine Loop & Input Regression Tests', () => {
+  runEngineBugTests((name, fn) => {
+    try {
+      fn();
+      assert(true, name);
+    } catch (err) {
+      assert(false, `${name} (${err.message})`);
+    }
+  });
 });
 
 // Summary
