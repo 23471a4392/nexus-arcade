@@ -1,10 +1,11 @@
 /**
- * Nexus Arcade - Application Entry Point & Platform Lifecycle
+ * Nexus Arcade entry point and platform lifecycle wiring.
  */
 
 import { storage } from './engine/storage.js';
 import { sound } from './engine/audio.js';
 import { input } from './engine/input.js';
+import { crt } from './engine/crt-renderer.js';
 import { progression } from './engine/progression.js';
 import { notifications } from './ui/notification.js';
 import { AppRouter } from './ui/router.js';
@@ -14,31 +15,33 @@ class NexusArcadeApp {
     this.router = null;
     this.visualizerCanvas = null;
     this.visualizerCtx = null;
+    this.visualizerRafId = null;
+    this.playtimeTimer = null;
   }
 
   init() {
-    // 1. Initialize Storage & Audio
     storage.init();
     sound.init();
-    notifications.init();
+    sound.setMasterVolume(storage.profile.audioSettings.masterVolume);
+    sound.setSfxVolume(storage.profile.audioSettings.sfxVolume);
+    sound.setMusicVolume(storage.profile.audioSettings.musicVolume);
+    if (storage.profile.audioSettings.muted) {
+      sound.muted = true;
+      const muteBtn = document.getElementById('btn-toggle-audio');
+      if (muteBtn) muteBtn.textContent = '🔇 MUTED';
+    }
 
-    // 2. Setup Theme from Profile
+    crt.setMode(storage.profile.crtFilter || 'scanlines');
+    notifications.init();
     this.setTheme(storage.profile.theme || 'cyberpunk');
 
-    // 3. Initialize Router
     this.router = new AppRouter();
     this.router.init();
 
-    // 4. Setup Mobile Virtual Touch Gamepad
     this._setupVirtualGamepad();
-
-    // 5. Setup Live Audio Spectrum Visualizer
     this._initVisualizer();
-
-    // 6. Setup Settings Listeners
     this._initSettings();
 
-    // Global Key Listener for First User Gesture to Unlock WebAudio
     const unlockAudio = () => {
       sound.ensureContext();
       window.removeEventListener('click', unlockAudio);
@@ -47,12 +50,12 @@ class NexusArcadeApp {
     window.addEventListener('click', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
 
-    // Playtime tracker interval
-    setInterval(() => {
-      storage.incrementStat('totalPlaytimeSec', 5);
+    // Only accrue playtime while tab is visible to avoid idle localStorage write spam.
+    this.playtimeTimer = setInterval(() => {
+      if (!document.hidden && this.router?.activeGameInstance?.state === 'PLAYING') {
+        storage.incrementStat('totalPlaytimeSec', 5);
+      }
     }, 5000);
-
-    console.log('✨ Nexus Arcade Gaming Platform v1.0 Initialized successfully!');
   }
 
   setTheme(themeName) {
@@ -70,19 +73,27 @@ class NexusArcadeApp {
         e.preventDefault();
         sound.ensureContext();
         if (isAction) input.setVirtualButton(keyOrBtnName, true);
-        else input.keys.set(keyOrBtnName, true);
+        else {
+          input.keys.set(keyOrBtnName, true);
+          input.justPressedKeys.add(keyOrBtnName);
+        }
       };
 
       const release = e => {
         e.preventDefault();
         if (isAction) input.setVirtualButton(keyOrBtnName, false);
-        else input.keys.set(keyOrBtnName, false);
+        else {
+          input.keys.set(keyOrBtnName, false);
+          input.justReleasedKeys.add(keyOrBtnName);
+        }
       };
 
       el.addEventListener('touchstart', press, { passive: false });
       el.addEventListener('touchend', release, { passive: false });
+      el.addEventListener('touchcancel', release, { passive: false });
       el.addEventListener('mousedown', press);
       el.addEventListener('mouseup', release);
+      el.addEventListener('mouseleave', release);
     };
 
     bindTouchBtn('vbtn-up', 'ArrowUp', false);
@@ -101,24 +112,22 @@ class NexusArcadeApp {
     this.visualizerCtx = this.visualizerCanvas.getContext('2d');
 
     const renderSpectrum = () => {
-      const freq = sound.getFrequencyData();
-      const ctx = this.visualizerCtx;
-      const w = this.visualizerCanvas.width;
-      const h = this.visualizerCanvas.height;
-
-      ctx.clearRect(0, 0, w, h);
-      const barWidth = 4;
-      const gap = 2;
-      const numBars = Math.floor(w / (barWidth + gap));
-
-      for (let i = 0; i < numBars; i++) {
-        const val = freq[i] || 0;
-        const barHeight = (val / 255) * h;
-        ctx.fillStyle = '#00ffff';
-        ctx.fillRect(i * (barWidth + gap), h - barHeight, barWidth, barHeight);
+      if (!document.hidden && !sound.muted && this.visualizerCtx) {
+        const freq = sound.getFrequencyData();
+        const w = this.visualizerCanvas.width;
+        const h = this.visualizerCanvas.height;
+        this.visualizerCtx.clearRect(0, 0, w, h);
+        const barWidth = 4;
+        const gap = 2;
+        const numBars = Math.floor(w / (barWidth + gap));
+        for (let i = 0; i < numBars; i++) {
+          const val = freq[i] || 0;
+          const barHeight = (val / 255) * h;
+          this.visualizerCtx.fillStyle = '#00ffff';
+          this.visualizerCtx.fillRect(i * (barWidth + gap), h - barHeight, barWidth, barHeight);
+        }
       }
-
-      requestAnimationFrame(renderSpectrum);
+      this.visualizerRafId = requestAnimationFrame(renderSpectrum);
     };
 
     renderSpectrum();
@@ -134,23 +143,37 @@ class NexusArcadeApp {
       });
     }
 
-    const exportBtn = document.getElementById('btn-export-save');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', () => {
-        storage.exportProfileJSON();
-        notifications.showToast('BACKUP CREATED', 'Save profile downloaded', '💾');
+    const crtSelect = document.getElementById('setting-crt-select');
+    if (crtSelect) {
+      crtSelect.value = storage.profile.crtFilter || 'scanlines';
+      crtSelect.addEventListener('change', e => {
+        crt.setMode(e.target.value);
+        storage.profile.crtFilter = e.target.value;
+        storage.save();
+        notifications.showToast('DISPLAY UPDATED', `CRT mode: ${e.target.value}`, '📺');
       });
     }
 
-    const resetBtn = document.getElementById('btn-reset-data');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        if (confirm('Are you sure you want to reset all game data and high scores?')) {
-          storage.resetAllData();
-          location.reload();
-        }
+    const motionCheck = document.getElementById('setting-reduced-motion');
+    if (motionCheck) {
+      motionCheck.checked = Boolean(storage.profile.reducedMotion);
+      motionCheck.addEventListener('change', e => {
+        storage.profile.reducedMotion = Boolean(e.target.checked);
+        storage.save();
       });
     }
+
+    document.getElementById('btn-export-save')?.addEventListener('click', () => {
+      storage.exportProfileJSON();
+      notifications.showToast('BACKUP CREATED', 'Save profile downloaded', '💾');
+    });
+
+    document.getElementById('btn-reset-data')?.addEventListener('click', () => {
+      if (confirm('Reset all local Nexus Arcade progress and high scores?')) {
+        storage.resetAllData();
+        location.reload();
+      }
+    });
   }
 
   buyOrEquip(itemId) {
@@ -159,16 +182,22 @@ class NexusArcadeApp {
       if (itemId.startsWith('theme_')) {
         const themeKey = itemId.replace('theme_', '');
         this.setTheme(themeKey);
+        progression.equipCosmetic('theme', itemId);
         notifications.showToast('THEME EQUIPPED', themeKey.toUpperCase(), '✨');
       } else {
+        const prefix = itemId.split('_')[0];
+        const slotMap = { paddle: 'paddleSkin', ship: 'shipSkin', snake: 'snakeSkin', trail: 'ballTrail' };
+        const slot = slotMap[prefix];
+        if (slot) progression.equipCosmetic(slot, itemId);
         notifications.showToast('COSMETIC EQUIPPED', itemId, '✨');
       }
+      this.router?._renderShop();
     } else {
       const res = progression.buyShopItem(itemId);
       if (res.success) {
-        notifications.showToast('ITEM PURCHASED!', res.item.name, '🛍️');
-        this.router._renderShop();
-        this.router._renderUserStats();
+        notifications.showToast('ITEM PURCHASED', res.item.name, '🛍️');
+        this.router?._renderShop();
+        this.router?._renderUserStats();
       } else {
         notifications.showToast('PURCHASE FAILED', res.reason, '❌');
       }
