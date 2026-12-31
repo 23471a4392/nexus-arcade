@@ -1,49 +1,77 @@
 /**
- * Neon Cyber Snake (Classic Snake + Time Rewind)
- * Crystal-clear grid arcade classic with glowing neon visuals and 3-second Time Rewind
- * Controls: Arrow Keys / WASD / Swipe. Space/Shift for Speed Boost.
+ * Neon Cyber Snake — grid arcade snake with a 2-slot buffered turn queue,
+ * cloned Time Rewind history (no Vec2 aliasing), safe food placement, and swipe support.
  */
 
 import { BaseGame, GameState } from '../../engine/game-engine.js';
-import { Vec2, MathUtils } from '../../engine/math.js';
+import { Vec2 } from '../../engine/math.js';
 import { input } from '../../engine/input.js';
 import { sound } from '../../engine/audio.js';
 import { particles } from '../../engine/particles.js';
 import { storage } from '../../engine/storage.js';
 import { progression } from '../../engine/progression.js';
 
-const GRID_COLS = 28;
-const GRID_ROWS = 21;
-const CELL_SIZE = 28;
+export const GRID_COLS = 28;
+export const GRID_ROWS = 21;
+export const CELL_SIZE = 28;
+
+const DIR_VECTORS = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 }
+};
+
+function isOpposite(a, b) {
+  return a.x === -b.x && a.y === -b.y;
+}
 
 export class CyberSnake extends BaseGame {
   constructor(canvas, options = {}) {
-    super('cyber-snake', canvas, { bgmTheme: 'cyberpunk', ...options });
+    super('cyber-snake', canvas, { bgmTheme: 'cyberpunk', comboWindowSec: 3.5, ...options });
+
+    this.cols = options.cols || GRID_COLS;
+    this.rows = options.rows || GRID_ROWS;
+    this.cellSize = options.cellSize || CELL_SIZE;
+    this.wrapWalls = Boolean(options.wrapWalls);
+    this.obstacles = Array.isArray(options.obstacles) ? options.obstacles : [];
+    this.portals = Array.isArray(options.portals) ? options.portals : [];
 
     this.snake = [];
     this.dir = new Vec2(1, 0);
-    this.nextDir = new Vec2(1, 0);
-    this.food = new Vec2(10, 10);
+    this.turnQueue = [];
+    this.food = new Vec2(14, 10);
     this.goldenFood = null;
     this.goldenTimer = 0;
-    this.rewindTokens = 1; // Start with 1 free rewind!
+    this.goldenEatenThisRun = 0;
+    this.rewindTokens = 2;
+    this.rewindCooldown = 0;
+    this.rewindFlashTimer = 0;
 
     this.moveTimer = 0;
-    this.moveInterval = 0.11; // speed
-    this.historyStates = []; // For 3-second Time Rewind
-    this.isRewinding = false;
+    this.baseMoveInterval = this.difficulty === 'easy' ? 0.135 : this.difficulty === 'hard' ? 0.088 : 0.11;
+    this.moveInterval = this.baseMoveInterval;
+    this.historyStates = [];
+    this.foodsEatenThisRun = 0;
   }
 
   start() {
     super.start();
     this.score = 0;
-    this.rewindTokens = 1;
+    this.setLevel(1);
+    this.rewindTokens = 2;
+    this.rewindCooldown = 0;
+    this.rewindFlashTimer = 0;
     this.dir.set(1, 0);
-    this.nextDir.set(1, 0);
+    this.turnQueue = [];
     this.historyStates = [];
-    this.isRewinding = false;
+    this.foodsEatenThisRun = 0;
+    this.goldenEatenThisRun = 0;
+    this.goldenFood = null;
+    this.goldenTimer = 0;
+    this.moveTimer = 0;
+    this.moveInterval = this.baseMoveInterval;
 
-    // Start with 4 segments
     this.snake = [
       new Vec2(8, 10),
       new Vec2(7, 10),
@@ -52,51 +80,86 @@ export class CyberSnake extends BaseGame {
     ];
 
     this._spawnFood();
+    this._emitHudUpdates();
+  }
+
+  queueDirection(dirName) {
+    const candidate = DIR_VECTORS[dirName];
+    if (!candidate) return false;
+    const reference = this.turnQueue.length > 0 ? this.turnQueue[this.turnQueue.length - 1] : this.dir;
+    if (isOpposite(candidate, reference)) return false;
+    if (candidate.x === reference.x && candidate.y === reference.y) return false;
+    if (this.turnQueue.length < 2) {
+      this.turnQueue.push(new Vec2(candidate.x, candidate.y));
+      return true;
+    }
+    return false;
+  }
+
+  _isCellOccupied(x, y) {
+    if (this.snake.some(seg => seg.x === x && seg.y === y)) return true;
+    if (this.obstacles.some(o => o.x === x && o.y === y)) return true;
+    if (this.food && this.food.x === x && this.food.y === y) return true;
+    if (this.goldenFood && this.goldenFood.x === x && this.goldenFood.y === y) return true;
+    return false;
+  }
+
+  _pickFreeCell() {
+    const free = [];
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        if (!this._isCellOccupied(x, y)) free.push({ x, y });
+      }
+    }
+    if (free.length === 0) return null;
+    return free[Math.floor(Math.random() * free.length)];
   }
 
   _spawnFood() {
-    let valid = false;
-    while (!valid) {
-      const fx = MathUtils.randomInt(1, GRID_COLS - 2);
-      const fy = MathUtils.randomInt(1, GRID_ROWS - 2);
-      if (!this.snake.some(seg => seg.x === fx && seg.y === fy)) {
-        this.food.set(fx, fy);
-        valid = true;
-      }
+    const cell = this._pickFreeCell();
+    if (!cell) {
+      storage.recordRun(this.buildSummary(), true);
+      this.setVictory();
+      return;
     }
+    this.food.set(cell.x, cell.y);
 
-    // Chance for Golden Apple
-    if (Math.random() < 0.35 && !this.goldenFood) {
-      this.goldenFood = new Vec2(MathUtils.randomInt(2, GRID_COLS - 3), MathUtils.randomInt(2, GRID_ROWS - 3));
-      this.goldenTimer = 7.0; // 7 seconds before despawn
+    if (Math.random() < 0.3 && !this.goldenFood) {
+      const goldCell = this._pickFreeCell();
+      if (goldCell) {
+        this.goldenFood = new Vec2(goldCell.x, goldCell.y);
+        this.goldenTimer = 8.0;
+      }
     }
   }
 
   update(dt) {
-    // 1. Direction Inputs (WASD or Arrow Keys)
-    if ((input.isActionJustPressed('up') || input.keys.get('KeyW')) && this.dir.y === 0) {
-      this.nextDir.set(0, -1);
-    } else if ((input.isActionJustPressed('down') || input.keys.get('KeyS')) && this.dir.y === 0) {
-      this.nextDir.set(0, 1);
-    } else if ((input.isActionJustPressed('left') || input.keys.get('KeyA')) && this.dir.x === 0) {
-      this.nextDir.set(-1, 0);
-    } else if ((input.isActionJustPressed('right') || input.keys.get('KeyD')) && this.dir.x === 0) {
-      this.nextDir.set(1, 0);
+    if (this.rewindCooldown > 0) this.rewindCooldown = Math.max(0, this.rewindCooldown - dt);
+    if (this.rewindFlashTimer > 0) this.rewindFlashTimer = Math.max(0, this.rewindFlashTimer - dt);
+
+    // Queue inputs so quick UP->LEFT corners execute cleanly on consecutive ticks.
+    if (input.isActionJustPressed('up')) this.queueDirection('up');
+    else if (input.isActionJustPressed('down')) this.queueDirection('down');
+    else if (input.isActionJustPressed('left')) this.queueDirection('left');
+    else if (input.isActionJustPressed('right')) this.queueDirection('right');
+
+    const swipe = input.consumeSwipe();
+    if (swipe) this.queueDirection(swipe);
+
+    // Manual rewind trigger on R / Q
+    if (input.isActionJustPressed('action4') && this.rewindTokens > 0 && this.historyStates.length >= 3 && this.rewindCooldown <= 0) {
+      this._performRewind();
+      return;
     }
 
-    // 2. Speed Boost on Space / Shift
-    const boosting = input.isActionDown('action1') || input.keys.get('ShiftLeft') || input.keys.get('Space');
-    const currentInterval = boosting ? this.moveInterval * 0.5 : this.moveInterval;
+    const boosting = input.isActionDown('action1') || input.isActionDown('action2');
+    const currentInterval = boosting ? Math.max(0.042, this.moveInterval * 0.55) : this.moveInterval;
 
-    // 3. Golden Food Timer
     if (this.goldenFood) {
       this.goldenTimer -= dt;
-      if (this.goldenTimer <= 0) {
-        this.goldenFood = null;
-      }
+      if (this.goldenTimer <= 0) this.goldenFood = null;
     }
 
-    // 4. Snake Step Movement Loop
     this.moveTimer += dt;
     if (this.moveTimer >= currentInterval) {
       this.moveTimer = 0;
@@ -104,106 +167,184 @@ export class CyberSnake extends BaseGame {
     }
   }
 
-  _stepSnake(boosting) {
-    this.dir.copy(this.nextDir);
+  _stepSnake(boosting = false) {
+    if (this.turnQueue.length > 0) {
+      const next = this.turnQueue.shift();
+      if (!isOpposite(next, this.dir)) this.dir.copy(next);
+    }
 
-    // Save history state for Time Rewind
+    // Clone every Vec2 so rewind snapshots stay isolated from later mutations.
     this.historyStates.push({
       snake: this.snake.map(s => s.clone()),
       dir: this.dir.clone(),
       score: this.score
     });
-    if (this.historyStates.length > 30) this.historyStates.shift(); // Keep last 3 seconds
+    if (this.historyStates.length > 35) this.historyStates.shift();
 
-    // Calculate new head position
     const head = this.snake[0];
-    const newHead = new Vec2(head.x + this.dir.x, head.y + this.dir.y);
+    let nx = head.x + this.dir.x;
+    let ny = head.y + this.dir.y;
 
-    // Check Wall Collisions
-    if (newHead.x < 0 || newHead.x >= GRID_COLS || newHead.y < 0 || newHead.y >= GRID_ROWS) {
+    if (this.wrapWalls) {
+      nx = (nx + this.cols) % this.cols;
+      ny = (ny + this.rows) % this.rows;
+    } else if (nx < 0 || nx >= this.cols || ny < 0 || ny >= this.rows) {
       this._handleCrash();
       return;
     }
 
-    // Check Self Tail Collisions
-    if (this.snake.some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
-      this._handleCrash();
-      return;
-    }
-
-    // Move Snake
-    this.snake.unshift(newHead);
-
-    // Thruster / Trail Particle
-    if (boosting) {
-      particles.emit(newHead.x * CELL_SIZE + CELL_SIZE / 2, newHead.y * CELL_SIZE + CELL_SIZE / 2, 2, {
-        color: '#00ffff',
-        shape: 'spark'
-      });
-    }
-
-    // Check Food Collision
-    if (newHead.x === this.food.x && newHead.y === this.food.y) {
-      sound.playCoin();
-      this.addScore(100);
-      particles.createExplosion(this.food.x * CELL_SIZE + 14, this.food.y * CELL_SIZE + 14, 18, '#00ffff');
-      this._spawnFood();
-    } else if (this.goldenFood && newHead.x === this.goldenFood.x && newHead.y === this.goldenFood.y) {
+    // Portal warp
+    const portal = this.portals.find(p => p.x === nx && p.y === ny);
+    if (portal) {
+      nx = portal.toX;
+      ny = portal.toY;
       sound.playPowerup();
-      this.addScore(500);
-      this.rewindTokens++; // Gain an extra rewind token!
-      particles.createExplosion(this.goldenFood.x * CELL_SIZE + 14, this.goldenFood.y * CELL_SIZE + 14, 30, '#ffff00');
-      particles.createFloatingText(newHead.x * CELL_SIZE, newHead.y * CELL_SIZE, '+500 & REWIND TOKEN!', '#ffff00', 16);
+      progression.unlockAchievement('cs_portal_jumper');
+      particles.emit(nx * this.cellSize + this.cellSize / 2, ny * this.cellSize + this.cellSize / 2, 10, { color: '#a855f7', shape: 'ring' });
+    }
+
+    if (this.obstacles.some(o => o.x === nx && o.y === ny)) {
+      this._handleCrash();
+      return;
+    }
+
+    // Exclude current tail tip if not growing on this tick
+    const willEatNormal = nx === this.food.x && ny === this.food.y;
+    const willEatGolden = Boolean(this.goldenFood && nx === this.goldenFood.x && ny === this.goldenFood.y);
+    const bodyToCheck = willEatNormal || willEatGolden ? this.snake : this.snake.slice(0, -1);
+    if (bodyToCheck.some(seg => seg.x === nx && seg.y === ny)) {
+      this._handleCrash();
+      return;
+    }
+
+    this.snake.unshift(new Vec2(nx, ny));
+
+    if (boosting) {
+      particles.emit(
+        nx * this.cellSize + this.cellSize / 2,
+        ny * this.cellSize + this.cellSize / 2,
+        2,
+        { color: '#00ffff', shape: 'spark' }
+      );
+    }
+
+    if (willEatNormal) {
+      sound.playCoin();
+      this.foodsEatenThisRun++;
+      this.runMetrics.foodsEaten++;
+      this.incrementCombo(1);
+      this.addScore(100);
+      storage.incrementStat('foodsEaten', 1);
+      progression.updateQuestProgress('q_cs_orbs', 1);
+      progression.updateQuestProgress('q_cs_score', 100);
+      // Gradually speed up every 5 orbs eaten
+      this.moveInterval = Math.max(0.068, this.baseMoveInterval - Math.floor(this.foodsEatenThisRun / 5) * 0.006);
+      this.setLevel(1 + Math.floor(this.foodsEatenThisRun / 8));
+      particles.createExplosion(nx * this.cellSize + this.cellSize / 2, ny * this.cellSize + this.cellSize / 2, 16, '#00ffff');
+      if (this.snake.length >= 20) progression.unlockAchievement('cs_length_20');
+      if (this.snake.length >= 50) progression.unlockAchievement('cs_length_50');
+      if (this.score >= 10000) progression.unlockAchievement('cs_score_10k');
+      this._spawnFood();
+    } else if (willEatGolden) {
+      sound.playPowerup();
+      this.goldenEatenThisRun++;
+      this.runMetrics.foodsEaten++;
+      this.incrementCombo(2);
+      this.addScore(450);
+      this.rewindTokens = Math.min(5, this.rewindTokens + 1);
+      progression.updateQuestProgress('q_cs_orbs', 1);
+      progression.updateQuestProgress('q_cs_score', 450);
+      if (this.goldenEatenThisRun >= 5) progression.unlockAchievement('cs_golden_feast');
+      if (this.score >= 10000) progression.unlockAchievement('cs_score_10k');
+      particles.createExplosion(nx * this.cellSize + this.cellSize / 2, ny * this.cellSize + this.cellSize / 2, 26, '#facc15');
+      particles.createFloatingText(nx * this.cellSize + 14, ny * this.cellSize, '+450 & REWIND!', '#facc15', 14);
       this.goldenFood = null;
     } else {
-      // Pop tail if didn't eat
       this.snake.pop();
     }
   }
 
+  _performRewind() {
+    const stepsBack = Math.min(this.historyStates.length, 15);
+    const rewindState = this.historyStates[this.historyStates.length - stepsBack];
+    if (!rewindState) return false;
+
+    this.rewindTokens--;
+    this.rewindCooldown = 0.8;
+    this.rewindFlashTimer = 0.5;
+    this.runMetrics.rewindsUsed++;
+    storage.incrementStat('rewindsUsed', 1);
+    progression.unlockAchievement('cs_first_rewind');
+
+    this.snake = rewindState.snake.map(s => s.clone());
+    this.dir = rewindState.dir.clone();
+    this.turnQueue = [];
+    this.score = rewindState.score;
+    this.historyStates = [];
+
+    sound.playLaser(220, 860, 0.25);
+    this.camera.addTrauma(0.35);
+    particles.createFloatingText(this.width / 2, this.height / 2, 'TIME REWIND!', '#00ffff', 22);
+    return true;
+  }
+
   _handleCrash() {
-    if (this.rewindTokens > 0 && this.historyStates.length > 10) {
-      // Trigger Automatic 3-Second Time Rewind!
-      this.rewindTokens--;
-      sound.playLaser(200, 800, 0.3);
-      this.camera.addTrauma(0.5);
-
-      // Rewind to 15 frames ago
-      const rewindState = this.historyStates[0];
-      this.snake = rewindState.snake;
-      this.dir = rewindState.dir;
-      this.nextDir = rewindState.dir;
-      this.score = rewindState.score;
-      this.historyStates = [];
-
-      particles.createFloatingText(this.width / 2, this.height / 2, '⏳ TIME REWIND SAVED YOU!', '#00ffff', 24);
+    if (this.rewindTokens > 0 && this.historyStates.length >= 3) {
+      this._performRewind();
       return;
     }
 
     sound.playHit();
-    particles.createExplosion(this.snake[0].x * CELL_SIZE, this.snake[0].y * CELL_SIZE, 40, '#ff0055');
+    this.camera.addTrauma(0.5);
+    const head = this.snake[0];
+    if (head) {
+      particles.createExplosion(head.x * this.cellSize + 14, head.y * this.cellSize + 14, 34, '#ff0055');
+    }
+    storage.recordRun(this.buildSummary(), false);
+    progression.evaluateGlobalMilestones();
     this.setGameOver();
   }
 
   draw(ctx) {
-    // 1. Grid Background
-    ctx.fillStyle = '#060813';
+    ctx.fillStyle = this.rewindFlashTimer > 0 ? '#0d1b2a' : '#060813';
     ctx.fillRect(0, 0, this.width, this.height);
 
-    ctx.strokeStyle = 'rgba(0, 255, 255, 0.04)';
+    ctx.strokeStyle = 'rgba(0, 255, 255, 0.045)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < this.width; x += CELL_SIZE) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.height); ctx.stroke();
+    for (let x = 0; x <= this.cols * this.cellSize; x += this.cellSize) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.rows * this.cellSize); ctx.stroke();
     }
-    for (let y = 0; y < this.height; y += CELL_SIZE) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.width, y); ctx.stroke();
+    for (let y = 0; y <= this.rows * this.cellSize; y += this.cellSize) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.cols * this.cellSize, y); ctx.stroke();
     }
 
-    // 2. Normal Cyan Food Orb
-    const fx = this.food.x * CELL_SIZE + CELL_SIZE / 2;
-    const fy = this.food.y * CELL_SIZE + CELL_SIZE / 2;
+    // Obstacles
+    for (const o of this.obstacles) {
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#ff0055';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(o.x * this.cellSize + 1, o.y * this.cellSize + 1, this.cellSize - 2, this.cellSize - 2);
+      ctx.strokeRect(o.x * this.cellSize + 1, o.y * this.cellSize + 1, this.cellSize - 2, this.cellSize - 2);
+    }
+
+    // Portals
+    for (const p of this.portals) {
+      ctx.save();
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 3;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#a855f7';
+      ctx.beginPath();
+      ctx.arc(p.x * this.cellSize + this.cellSize / 2, p.y * this.cellSize + this.cellSize / 2, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Normal food orb
+    const fx = this.food.x * this.cellSize + this.cellSize / 2;
+    const fy = this.food.y * this.cellSize + this.cellSize / 2;
     ctx.save();
-    ctx.shadowBlur = 15;
+    ctx.shadowBlur = 14;
     ctx.shadowColor = '#00ffff';
     ctx.fillStyle = '#00ffff';
     ctx.beginPath();
@@ -211,55 +352,51 @@ export class CyberSnake extends BaseGame {
     ctx.fill();
     ctx.restore();
 
-    // 3. Golden Multiplier Apple
+    // Golden bonus apple
     if (this.goldenFood) {
-      const gx = this.goldenFood.x * CELL_SIZE + CELL_SIZE / 2;
-      const gy = this.goldenFood.y * CELL_SIZE + CELL_SIZE / 2;
+      const gx = this.goldenFood.x * this.cellSize + this.cellSize / 2;
+      const gy = this.goldenFood.y * this.cellSize + this.cellSize / 2;
       ctx.save();
-      ctx.shadowBlur = 20;
-      ctx.shadowColor = '#ffff00';
-      ctx.fillStyle = '#ffff00';
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = '#facc15';
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.arc(gx, gy, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 4. Snake Body
+    // Snake segments
     this.snake.forEach((seg, idx) => {
+      const sx = seg.x * this.cellSize + 2;
+      const sy = seg.y * this.cellSize + 2;
+      const sz = this.cellSize - 4;
       ctx.save();
-      const sx = seg.x * CELL_SIZE + 2;
-      const sy = seg.y * CELL_SIZE + 2;
-      const sz = CELL_SIZE - 4;
-
       if (idx === 0) {
-        // Head
-        ctx.shadowBlur = 15;
+        ctx.shadowBlur = 14;
         ctx.shadowColor = '#39ff14';
         ctx.fillStyle = '#39ff14';
         ctx.fillRect(sx, sy, sz, sz);
-
-        // Eyes
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(sx + 4, sy + 4, 4, 4);
-        ctx.fillRect(sx + sz - 8, sy + 4, 4, 4);
+        ctx.fillStyle = '#050810';
+        const eyeOffsetX = this.dir.x > 0 ? 14 : this.dir.x < 0 ? 4 : 6;
+        const eyeOffsetY = this.dir.y > 0 ? 14 : this.dir.y < 0 ? 4 : 6;
+        ctx.fillRect(sx + eyeOffsetX, sy + eyeOffsetY, 4, 4);
       } else {
-        // Body Segment
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = '#00ffaa';
-        ctx.fillStyle = `rgba(0, 255, 170, ${1 - (idx / this.snake.length) * 0.6})`;
+        const fade = Math.max(0.32, 1 - (idx / this.snake.length) * 0.65);
+        ctx.fillStyle = `rgba(0, 255, 170, ${fade})`;
         ctx.fillRect(sx, sy, sz, sz);
       }
       ctx.restore();
     });
 
-    // 5. In-Game HUD
+    // HUD
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px "Courier New", monospace';
+    ctx.font = 'bold 14px "Courier New", monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(`LENGTH: ${this.snake.length}`, 20, 26);
-    ctx.fillText(`REWIND TOKENS: ${'⏳ '.repeat(this.rewindTokens)}`, 160, 26);
+    ctx.fillText(`LENGTH ${this.snake.length}`, 20, 24);
+    ctx.fillText(`REWINDS: ${this.rewindTokens} (R)`, 140, 24);
+    ctx.fillText(`LVL ${this.level}`, 290, 24);
     ctx.textAlign = 'right';
-    ctx.fillText(`SCORE: ${this.score.toLocaleString()}`, this.width - 20, 26);
+    ctx.fillText(`SCORE: ${this.score.toLocaleString()}`, this.width - 20, 24);
   }
 }
