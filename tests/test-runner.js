@@ -6,6 +6,7 @@ import { Vec2, AABB, Collision2D, Easing, FastNoise, MathUtils } from '../src/en
 import { storage } from '../src/engine/storage.js';
 import { progression, ACHIEVEMENTS_LIST, SHOP_ITEMS } from '../src/engine/progression.js';
 import { runEngineBugTests } from './engine-bugs.test.js';
+import { runStorageAndProgressionTests } from './storage-progression.test.js';
 
 let passed = 0;
 let failed = 0;
@@ -99,6 +100,17 @@ describe('Arcade Game Loop & Powerups', () => {
 
 describe('Engine Loop & Input Regression Tests', () => {
   runEngineBugTests((name, fn) => {
+    try {
+      fn();
+      assert(true, name);
+    } catch (err) {
+      assert(false, `${name} (${err.message})`);
+    }
+  });
+});
+
+describe('Storage Migration & 3-Game Progression Tests', () => {
+  runStorageAndProgressionTests((name, fn) => {
     try {
       fn();
       assert(true, name);
