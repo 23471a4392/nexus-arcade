@@ -8,6 +8,7 @@ import { progression, ACHIEVEMENTS_LIST, SHOP_ITEMS } from '../src/engine/progre
 import { runEngineBugTests } from './engine-bugs.test.js';
 import { runStorageAndProgressionTests } from './storage-progression.test.js';
 import { runGamesAndServerRegressionTests } from './games-regression.test.js';
+import { runEngineCoreTests } from './engine-core.test.js';
 
 let passed = 0;
 let failed = 0;
@@ -123,6 +124,17 @@ describe('Storage Migration & 3-Game Progression Tests', () => {
 
 describe('3-Game, Stage Builder & Server Security Tests', () => {
   runGamesAndServerRegressionTests((name, fn) => {
+    try {
+      fn();
+      assert(true, name);
+    } catch (err) {
+      assert(false, `${name} (${err.message})`);
+    }
+  });
+});
+
+describe('Core Engine Subsystems Suite (Batch 2)', () => {
+  runEngineCoreTests((name, fn) => {
     try {
       fn();
       assert(true, name);
