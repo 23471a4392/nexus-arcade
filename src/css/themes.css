@@ -1,0 +1,66 @@
+/**
+ * Nexus Arcade - Theme Palette & CRT Post-FX Styles
+ */
+
+/* Theme: Cyberpunk (Default) */
+body[data-theme="cyberpunk"] {
+  --bg-primary: #080a14;
+  --bg-secondary: #0f1426;
+  --accent-cyan: #00ffff;
+  --accent-magenta: #ff007f;
+  --panel-border: rgba(0, 255, 255, 0.25);
+}
+
+/* Theme: Synthwave Sunset */
+body[data-theme="synthwave"] {
+  --bg-primary: #120726;
+  --bg-secondary: #220e45;
+  --accent-cyan: #ff00aa;
+  --accent-magenta: #ffaa00;
+  --panel-border: rgba(255, 0, 170, 0.35);
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(255, 0, 128, 0.15) 0%, transparent 60%),
+    linear-gradient(rgba(255, 0, 170, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 0, 170, 0.05) 1px, transparent 1px);
+}
+
+/* Theme: Matrix Phosphor */
+body[data-theme="matrix"] {
+  --bg-primary: #020b04;
+  --bg-secondary: #041a0a;
+  --accent-cyan: #00ff41;
+  --accent-magenta: #008f11;
+  --panel-border: rgba(0, 255, 65, 0.3);
+  --text-main: #b8fbc8;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(0, 255, 65, 0.1) 0%, transparent 60%),
+    linear-gradient(rgba(0, 255, 65, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.04) 1px, transparent 1px);
+}
+
+/* Theme: 80s Retro CRT Amber */
+body[data-theme="retro_crt"] {
+  --bg-primary: #120d04;
+  --bg-secondary: #261b07;
+  --accent-cyan: #ffb000;
+  --accent-magenta: #ff6600;
+  --panel-border: rgba(255, 176, 0, 0.35);
+  --text-main: #ffd98c;
+}
+
+/* CRT Screen Effect Container */
+.crt-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.crt-overlay::after {
+  content: " ";
+  display: block;
+  position: absolute;
+  top: 0; left: 0; bottom: 0; right: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+  background-size: 100% 4px;
+  z-index: 20;
+  pointer-events: none;
+}

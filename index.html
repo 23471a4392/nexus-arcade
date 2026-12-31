@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>NEXUS ARCADE | Retro-Futuristic Cyber Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="src/css/main.css">
+  <link rel="stylesheet" href="src/css/themes.css">
+  <link rel="stylesheet" href="src/css/games.css">
+  <link rel="stylesheet" href="src/css/components.css">
+</head>
+<body data-theme="cyberpunk">
+
+  <!-- Navbar -->
+  <header class="arcade-navbar">
+    <div class="nav-brand" data-nav="lobby-view">
+      <div class="brand-logo">⚡</div>
+      <div class="brand-title">NEXUS ARCADE</div>
+    </div>
+
+    <nav class="nav-links">
+      <button class="nav-btn active" data-nav="lobby-view">🕹️ ARCADE LOBBY</button>
+      <button class="nav-btn" data-nav="leaderboard-view">🏆 LEADERBOARDS</button>
+      <button class="nav-btn" data-nav="achievements-view">✨ ACHIEVEMENTS</button>
+      <button class="nav-btn" data-nav="shop-view">🛍️ SHOP</button>
+      <button class="nav-btn" data-nav="profile-view">👤 PROFILE</button>
+      <button class="nav-btn" data-nav="settings-view">⚙️ SETTINGS</button>
+    </nav>
+
+    <div class="nav-user-stats">
+      <canvas id="audio-visualizer-canvas" width="80" height="24"></canvas>
+      <button class="tool-btn" id="btn-toggle-audio">🔊 AUDIO</button>
+      <div class="wallet-badge">🪙 <span id="user-coins-display">500</span></div>
+      <div class="wallet-badge">💎 <span id="user-gems-display">25</span></div>
+      <div class="level-badge" id="user-level-display">LVL 1</div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="arcade-container">
+
+    <!-- VIEW 1: LOBBY -->
+    <section id="lobby-view" class="view-section active">
+      <div class="hero-banner">
+        <div class="hero-content">
+          <h1>ARCADE CLASSICS REIMAGINED</h1>
+          <p>Pick one of our 3 high-octane, polished games! Featuring real-time physics, synthesized sound effects, power-ups, and live leaderboards.</p>
+          <div class="hero-actions">
+            <button class="glow-btn" data-launch-game="brick-breaker">🧱 PLAY BRICK BREAKER</button>
+            <button class="glow-btn-secondary" data-launch-game="galaxy-defender">🚀 GALAXY DEFENDER</button>
+            <button class="glow-btn-secondary" data-launch-game="cyber-snake">🐍 NEON SNAKE</button>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section-title">⚡ SELECT YOUR GAME</h2>
+      <div class="games-grid" style="grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));">
+        
+        <!-- Game 1: Brick Breaker -->
+        <div class="game-card" data-launch-game="brick-breaker">
+          <div class="game-card-banner" style="background: radial-gradient(circle, #053b47, #071520);">🧱</div>
+          <div class="game-card-body">
+            <div>
+              <div class="game-card-tags">
+                <span class="game-tag">Arkanoid</span>
+                <span class="game-tag">Power-Ups</span>
+                <span class="game-tag">Instant Fun</span>
+              </div>
+              <h3 class="game-card-title">Cyber Brick Breaker</h3>
+              <p class="game-card-desc">Bounce the neon ball to smash all cyber bricks. Catch falling Multi-Ball, Laser Cannons, Wide Paddles, and Fireball powerups!</p>
+            </div>
+            <div class="game-card-footer">
+              <span style="color: var(--accent-cyan);">🕹️ Mouse Move / Arrows + Space</span>
+              <button class="glow-btn" style="padding: 6px 16px; font-size: 12px;">PLAY NOW</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game 2: Galaxy Defender -->
+        <div class="game-card" data-launch-game="galaxy-defender">
+          <div class="game-card-banner" style="background: radial-gradient(circle, #2a0845, #0f051d);">🚀</div>
+          <div class="game-card-body">
+            <div>
+              <div class="game-card-tags">
+                <span class="game-tag">Space Invaders</span>
+                <span class="game-tag">Galaga</span>
+                <span class="game-tag">Action</span>
+              </div>
+              <h3 class="game-card-title">Galaxy Defender</h3>
+              <p class="game-card-desc">Defend planet earth against advancing alien swarms and diving commanders. Take cover behind energy bunkers and shoot bonus UFOs!</p>
+            </div>
+            <div class="game-card-footer">
+              <span style="color: var(--accent-cyan);">🕹️ Left/Right + Space/Click</span>
+              <button class="glow-btn" style="padding: 6px 16px; font-size: 12px;">PLAY NOW</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game 3: Neon Cyber Snake -->
+        <div class="game-card" data-launch-game="cyber-snake">
+          <div class="game-card-banner" style="background: radial-gradient(circle, #003322, #00110a);">🐍</div>
+          <div class="game-card-body">
+            <div>
+              <div class="game-card-tags">
+                <span class="game-tag">Classic Snake</span>
+                <span class="game-tag">Time Rewind</span>
+                <span class="game-tag">Speed Boost</span>
+              </div>
+              <h3 class="game-card-title">Neon Cyber Snake</h3>
+              <p class="game-card-desc">Eat cyber orbs to grow longer and grab Golden Multipliers. Made a mistake? Time-Rewind automatically rewinds 3 seconds to save you!</p>
+            </div>
+            <div class="game-card-footer">
+              <span style="color: var(--accent-cyan);">🕹️ Arrow Keys / WASD</span>
+              <button class="glow-btn" style="padding: 6px 16px; font-size: 12px;">PLAY NOW</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Bottom Row: Daily Quests & Community Chat -->
+      <div class="lobby-bottom-row">
+        
+        <!-- Daily Quests -->
+        <div class="arcade-panel">
+          <h3 class="section-title">🎯 DAILY ARCADE QUESTS</h3>
+          <div id="daily-quests-container" class="quest-list">
+            <!-- Rendered by progression -->
+          </div>
+        </div>
+
+        <!-- Live Community Feed -->
+        <div class="arcade-panel">
+          <h3 class="section-title">💬 ARCADE LIVE COMMS</h3>
+          <div class="chat-container">
+            <div id="chat-messages-container" class="chat-messages">
+              <!-- Rendered by chat simulator -->
+            </div>
+            <div class="chat-input-row">
+              <input type="text" id="chat-input-field" class="chat-input" placeholder="Transmit message to arcade lobby...">
+              <button id="btn-send-chat" class="glow-btn" style="padding: 8px 16px;">SEND</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- VIEW 2: ACTIVE GAME SHELL -->
+    <section id="game-view" class="view-section">
+      <div class="game-shell-container">
+        
+        <div class="game-toolbar">
+          <div class="toolbar-group">
+            <span id="active-game-title" style="font-family: var(--font-display); font-weight: bold; color: var(--accent-cyan); font-size: 18px;">GAME TITLE</span>
+          </div>
+          <div class="toolbar-group">
+            <span>SCORE: <strong id="active-game-score" style="color: #fff; font-size: 18px;">0</strong></span>
+            <button class="tool-btn" id="btn-restart-game">🔄 RESTART</button>
+            <button class="tool-btn" id="btn-quit-game" style="border-color: #ff0055; color: #ff0055;">QUIT TO LOBBY</button>
+          </div>
+        </div>
+
+        <!-- Active Controls Cheatsheet Banner -->
+        <div id="active-game-controls-help" style="background: rgba(0, 255, 255, 0.08); border: 1px solid var(--panel-border); border-radius: 6px; padding: 8px 16px; font-family: var(--font-mono); font-size: 13px; color: var(--accent-cyan); text-align: center; width: 100%; max-width: 800px;">
+          🎮 CONTROLS
+        </div>
+
+        <div class="game-canvas-wrapper crt-overlay">
+          <canvas id="game-canvas" width="800" height="600"></canvas>
+          
+          <!-- Pause Overlay -->
+          <div id="game-pause-overlay" class="game-pause-overlay">
+            <h2 class="pause-title">GAME PAUSED</h2>
+            <button id="btn-resume" class="glow-btn">RESUME GAME</button>
+          </div>
+        </div>
+
+        <!-- Mobile Touch Gamepad Controls -->
+        <div class="virtual-gamepad">
+          <div class="dpad-container">
+            <button id="vbtn-up" class="dpad-btn dpad-up">▲</button>
+            <button id="vbtn-left" class="dpad-btn dpad-left">◀</button>
+            <div class="dpad-btn dpad-center">●</div>
+            <button id="vbtn-right" class="dpad-btn dpad-right">▶</button>
+            <button id="vbtn-down" class="dpad-btn dpad-down">▼</button>
+          </div>
+
+          <div class="action-buttons-container">
+            <button id="vbtn-pause" class="tool-btn" style="height: 40px;">PAUSE</button>
+            <button id="vbtn-a" class="v-btn">A</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- VIEW 3: LEADERBOARDS -->
+    <section id="leaderboard-view" class="view-section">
+      <div class="arcade-panel">
+        <h2 class="section-title">🏆 GLOBAL ARCADE LEADERBOARDS</h2>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+          <button class="tool-btn" onclick="window.arcadeApp.router._renderLeaderboards('brick-breaker')">🧱 BRICK BREAKER</button>
+          <button class="tool-btn" onclick="window.arcadeApp.router._renderLeaderboards('galaxy-defender')">🚀 GALAXY DEFENDER</button>
+          <button class="tool-btn" onclick="window.arcadeApp.router._renderLeaderboards('cyber-snake')">🐍 CYBER SNAKE</button>
+        </div>
+
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>RANK</th>
+              <th>PLAYER</th>
+              <th>SCORE</th>
+              <th>DATE</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-table-body">
+            <!-- Populated via API -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 4: ACHIEVEMENTS -->
+    <section id="achievements-view" class="view-section">
+      <div class="arcade-panel">
+        <h2 class="section-title">✨ ARCADE ACHIEVEMENTS & TROPHIES</h2>
+        <div id="achievements-grid-container" class="achievements-grid">
+          <!-- Populated by progression -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: SHOP -->
+    <section id="shop-view" class="view-section">
+      <div class="arcade-panel">
+        <h2 class="section-title">🛍️ CYBER VAULT COSMETICS & SKINS</h2>
+        <div id="shop-items-grid" class="shop-grid">
+          <!-- Populated by shop -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: PROFILE -->
+    <section id="profile-view" class="view-section">
+      <div class="arcade-panel" style="margin-bottom: 24px;">
+        <h2 class="section-title">👤 NETRUNNER PROFILE</h2>
+        <div style="display: flex; gap: 20px; align-items: center;">
+          <div style="font-size: 64px; background: rgba(0,255,255,0.1); border: 2px solid var(--accent-cyan); border-radius: 50%; width: 90px; height: 90px; display: flex; align-items: center; justify-content: center;">
+            🥷
+          </div>
+          <div>
+            <h3 id="profile-username" style="font-family: var(--font-display); font-size: 24px;">CyberPilot_01</h3>
+            <p id="profile-title" style="color: var(--accent-cyan); font-family: var(--font-mono);">Novice Netrunner</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="profile-stats-container">
+        <!-- Rendered by profile view -->
+      </div>
+    </section>
+
+    <!-- VIEW 7: SETTINGS -->
+    <section id="settings-view" class="view-section">
+      <div class="arcade-panel" style="max-width: 600px; margin: 0 auto;">
+        <h2 class="section-title">⚙️ SYSTEM CONFIGURATION</h2>
+        
+        <div style="display: flex; flex-direction: column; gap: 16px; font-family: var(--font-mono);">
+          <div>
+            <label style="display: block; margin-bottom: 6px;">INTERFACE THEME:</label>
+            <select id="setting-theme-select" class="chat-input" style="width: 100%;">
+              <option value="cyberpunk">Cyberpunk Neon (Cyan / Magenta)</option>
+              <option value="synthwave">Synthwave Sunset (Purple / Pink)</option>
+              <option value="matrix">Matrix Phosphor (Green / Black)</option>
+              <option value="retro_crt">80s Arcade Amber CRT</option>
+            </select>
+          </div>
+
+          <div style="display: flex; gap: 12px; margin-top: 16px;">
+            <button id="btn-export-save" class="glow-btn">💾 BACKUP SAVE DATA</button>
+            <button id="btn-reset-data" class="tool-btn" style="border-color: #ff0055; color: #ff0055;">RESET ALL DATA</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Application Bootstrap -->
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

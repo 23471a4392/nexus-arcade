@@ -1,0 +1,164 @@
+/**
+ * Nexus Arcade - Game Canvas Shell, In-Game HUD & Mobile Virtual Gamepad Styles
+ */
+
+.game-shell-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+}
+
+.game-canvas-wrapper {
+  position: relative;
+  border: 2px solid var(--panel-border);
+  border-radius: 8px;
+  box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+  background: #000;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+#game-canvas {
+  display: block;
+  width: 800px;
+  height: 600px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+/* In-Game Toolbar */
+.game-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 800px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tool-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-main);
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.tool-btn:hover {
+  background: rgba(0, 255, 255, 0.2);
+  border-color: var(--accent-cyan);
+}
+
+/* Pause Overlay Modal */
+.game-pause-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(4, 6, 14, 0.85);
+  backdrop-filter: blur(8px);
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  z-index: 50;
+}
+
+.game-pause-overlay.active {
+  display: flex;
+}
+
+.pause-title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  letter-spacing: 4px;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 15px var(--accent-cyan);
+}
+
+/* Mobile Virtual Gamepad */
+.virtual-gamepad {
+  display: none;
+  width: 100%;
+  max-width: 800px;
+  justify-content: space-between;
+  padding: 16px 20px;
+  user-select: none;
+  touch-action: none;
+}
+
+@media (max-width: 860px) {
+  .virtual-gamepad {
+    display: flex;
+  }
+}
+
+.dpad-container {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+}
+
+.dpad-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  color: #fff;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dpad-btn:active {
+  background: var(--accent-cyan);
+  color: #000;
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-center { grid-column: 2; grid-row: 2; opacity: 0.3; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 3; }
+
+.action-buttons-container {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.v-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 0, 127, 0.2);
+  border: 2px solid var(--accent-magenta);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: bold;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-btn:active {
+  background: var(--accent-magenta);
+  box-shadow: 0 0 15px var(--accent-magenta);
+}

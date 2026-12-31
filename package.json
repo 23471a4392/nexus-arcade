@@ -1,0 +1,14 @@
+{
+  "name": "nexus-arcade-gaming-platform",
+  "version": "1.0.0",
+  "description": "Next-Gen Human-Crafted Retro-Futuristic Web Arcade Platform with 6 Playable Games",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test-runner.js"
+  },
+  "keywords": ["gaming", "arcade", "roguelite", "synthwave", "webaudio", "canvas2d"],
+  "author": "Nexus Arcade Team",
+  "license": "MIT"
+}
