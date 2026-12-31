@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 
 const roots = ['src', 'server', 'tests', 'server.js'];
 const files = [];
@@ -19,14 +19,25 @@ function walk(target) {
 
 for (const root of roots) walk(root);
 
+function checkOne(file) {
+  return new Promise(resolve => {
+    execFile(process.execPath, ['--check', file], err => {
+      if (err) {
+        console.error(`Syntax error in ${file}:\n${err.message}`);
+        resolve(false);
+      } else {
+        resolve(true);
+      }
+    });
+  });
+}
+
 let failures = 0;
-for (const file of files) {
-  try {
-    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
-  } catch (err) {
-    console.error(`Syntax error in ${file}:\n${err.stderr?.toString() || err.message}`);
-    failures++;
-  }
+const concurrency = 10;
+for (let i = 0; i < files.length; i += concurrency) {
+  const slice = files.slice(i, i + concurrency);
+  const results = await Promise.all(slice.map(checkOne));
+  failures += results.filter(ok => !ok).length;
 }
 
 console.log(`Syntax check finished: ${files.length - failures}/${files.length} files valid`);
