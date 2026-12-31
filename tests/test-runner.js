@@ -7,6 +7,7 @@ import { storage } from '../src/engine/storage.js';
 import { progression, ACHIEVEMENTS_LIST, SHOP_ITEMS } from '../src/engine/progression.js';
 import { runEngineBugTests } from './engine-bugs.test.js';
 import { runStorageAndProgressionTests } from './storage-progression.test.js';
+import { runGamesAndServerRegressionTests } from './games-regression.test.js';
 
 let passed = 0;
 let failed = 0;
@@ -111,6 +112,17 @@ describe('Engine Loop & Input Regression Tests', () => {
 
 describe('Storage Migration & 3-Game Progression Tests', () => {
   runStorageAndProgressionTests((name, fn) => {
+    try {
+      fn();
+      assert(true, name);
+    } catch (err) {
+      assert(false, `${name} (${err.message})`);
+    }
+  });
+});
+
+describe('3-Game, Stage Builder & Server Security Tests', () => {
+  runGamesAndServerRegressionTests((name, fn) => {
     try {
       fn();
       assert(true, name);
